@@ -55,6 +55,13 @@ class AnalyzeNetwork:
             if packet[ARP].hwsrc == mac:
                 return packet[ARP].psrc
 
+        for packet in self.packets:
+            if IP not in packet:
+                continue
+
+            if packet[Ether].src == mac and packet[IP].ttl in (64, 128):
+                return packet[IP].src
+
         return "Unknown"
 
     def get_info_by_mac(self, mac: str):
@@ -78,6 +85,13 @@ class AnalyzeNetwork:
             if packet[ARP].psrc == ip:
                 return packet[ARP].hwsrc
 
+        for packet in self.packets:
+            if IP not in packet:
+                continue
+
+            if packet[IP].src == ip and packet[IP].ttl in (64, 128):
+                return packet[Ether].src
+
         return "Unknown"
 
     def get_info_by_ip(self, ip: str):
@@ -98,6 +112,22 @@ class AnalyzeNetwork:
         device in the pcap"""
         return [self.get_info_by_mac(mac) for mac in self.get_macs()]
 
+    def guess_os(self, device_info) -> str:
+        """returns assumed operating system of a device"""
+        for packet in self.packets:
+            if IP not in packet:
+                continue
+
+            if packet[IP].src != device_info["IP"]:
+                continue
+
+            if packet[IP].ttl <= 64:
+                return "Linux/macOS"
+            elif packet[IP].ttl <= 128:
+                return "Windows"
+
+        return "Unknown"
+
     def __repr__(self):
         return f"{self.packets}"
 
@@ -106,10 +136,13 @@ class AnalyzeNetwork:
 
 
 if __name__ == "__main__":
-    analyzer = AnalyzeNetwork("pcap-00.pcapng")
+    analyzer = AnalyzeNetwork("pcap-01.pcapng")
 
     print(analyzer.get_macs())
     print()
     print(analyzer.get_ips())
     print()
     print(analyzer.get_info())
+
+    for info in analyzer.get_info():
+        print(f"IP: {info['IP']}, OS: {analyzer.guess_os(info)}")
